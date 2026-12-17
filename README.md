@@ -62,3 +62,9 @@ This is an interim mitigation, not a scheduling guarantee: GitHub does not docum
 ## Catalogue and operations
 
 Fleet Sheet is registered in the CoolCode catalogue, generated visitor Worker list, sitemap and independent watchdog registry. Follow the [mandatory tool lifecycle](https://github.com/jsdyer/jsdyer.github.io/blob/main/docs/tool-lifecycle.md) when changing its routes, schedules, metadata or behaviour. The hourly fleet workflow also refreshes network metadata; there is no separate daily workflow.
+
+## Missing position reports
+
+A saved count measures vehicles reporting usable positions. An empty position message does not establish that no buses were running. On 15 December 2026 five retained messages contained no vehicle positions, although trip updates were present. The import now checks the position feed’s own timestamp and rejects a missing, older or repeated timestamp after a dated capture. A refresh with no usable positions or no route identifiers stops before changing the saved data.
+
+The build verifies each saved file against the index and excludes empty readings from the two selectors and the comparison. The [capture index](https://coolcode.ca/translink/data/index.json) lists excluded times under positionGaps while the corresponding raw files remain in the rolling archive. Its status reflects the latest usable capture. A small or partial nonempty feed can still understate the number of buses in service.

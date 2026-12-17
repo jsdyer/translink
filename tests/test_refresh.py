@@ -112,6 +112,22 @@ class AssembleTests(unittest.TestCase):
 
 
 class PublishTests(unittest.TestCase):
+    def test_empty_or_stale_position_feed_keeps_last_capture(self):
+        from datetime import datetime, timezone
+        when = datetime(2026, 12, 15, 18, tzinfo=timezone.utc)
+        for vehicles in ([], [{"route_id": "99", "lat": 0, "lon": 0}]):
+            with self.assertRaisesRegex(ValueError, "No usable"):
+                assemble({"vehicles": vehicles, "trips": [{"route_id": "99", "delay": 30}]}, when)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            good = assemble({"timestamp": 500, "vehicles": [{"lat": 49.2, "lon": -123.1, "route_id": "99"}]}, when)
+            publish(root, good, 1)
+            files = {p: p.read_bytes() for p in root.rglob("*.json")}
+            for changes in ({"vehicles": []}, {"feedTimestamp": None}, {"feedTimestamp": good["feedTimestamp"]}):
+                with self.assertRaises(ValueError):
+                    publish(root, {**good, "id":"next", "captured":"2026-12-15T19:00:00Z", **changes}, 1)
+            self.assertEqual(files, {p: p.read_bytes() for p in root.rglob("*.json")})
+
     def test_live_capture_replaces_samples_and_keeps_only_retain(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

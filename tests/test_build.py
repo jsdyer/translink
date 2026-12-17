@@ -48,6 +48,29 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(f'https://coolcode.ca/report/?tool={slug}' in page, enabled)
                 self.assertNotIn("{{", page)
 
+    def test_position_gaps_omitted_without_editing_originals(self):
+        data = self.root / "web" / "data"
+        path = data / "index.json"
+        index = json.loads(path.read_text())
+        current = index["captures"][0]
+        source = data / current["file"]
+        report = json.loads(source.read_text())
+        report["vehicles"] = []
+        source.write_text(json.dumps(report))
+        current.update(buses=0, routes=0)
+        path.write_text(json.dumps(index))
+        build(self.root)
+        built = self.root / "dist" / "data"
+        checked = json.loads((built / "index.json").read_text())
+        self.assertIn(current["captured"], checked["positionGaps"])
+        self.assertTrue(all(x["buses"] > 0 for x in checked["captures"]))
+        self.assertEqual(json.loads((built / "status.json").read_text())["captured"], checked["captures"][0]["captured"])
+        self.assertEqual(json.loads(path.read_text()), index)
+        current["buses"] = 5
+        path.write_text(json.dumps(index))
+        with self.assertRaisesRegex(ValueError, "match index"):
+            build(self.root)
+
     def test_url_matches_tool_id(self):
         self.edit(url="/different/")
         with self.assertRaises(ValueError): metadata(self.root)

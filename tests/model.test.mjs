@@ -130,3 +130,10 @@ test("the timetable receives the matched bus label only", async () => {
     assert.equal(timetableURL(route), null);
   }
 });
+
+test('an empty vehicle feed cannot simulate a fleet disappearing', () => {
+  const result = compareCaptures({coverage:'full',vehicles:[]},
+    {coverage:'full',vehicles:[{routeId:'6641'}]}, id => id);
+  assert.deepEqual(result.changes, []);
+  assert.match(result.note, /No vehicle positions/);
+});

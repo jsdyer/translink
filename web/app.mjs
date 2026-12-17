@@ -262,7 +262,11 @@ function renderCompare(capture, earlier) {
   const body = document.querySelector("#deltas");
   clear(body);
   if (!earlier || earlier.id === capture.id) {
-    text(note, "Only one capture is saved, so there is no earlier fleet to compare.");
+    text(note, "Choose two different times to compare position reports.");
+    return;
+  }
+  if (earlier.captured >= capture.captured) {
+    text(note, "Choose a time before the selected capture to compare bus reports.");
     return;
   }
   const report = compareCaptures(capture, earlier, (id) => labelFor(state.network.routes, id));
@@ -326,15 +330,34 @@ async function ensure(id) {
   if (!id || state.captures.has(id)) return;
   const entry = state.index.captures.find((item) => item.id === id);
   if (!entry) return;
-  state.captures.set(id, await loadJson(`./data/${entry.file}`));
+  const record = await loadJson(`./data/${entry.file}`);
+  if (record.id !== id || record.captured !== entry.captured || !Array.isArray(record.vehicles)
+      || !record.vehicles.length || record.vehicles.length !== entry.buses) {
+    throw new Error("The position file does not match this time. Refresh to reload the saved readings.");
+  }
+  state.captures.set(id, record);
 }
 
 async function show() {
   const selected = document.querySelector("#capture").value;
   const earlier = document.querySelector("#earlier").value;
   document.querySelector("#timetable").hidden = true;
-  await ensure(selected);
-  await ensure(earlier);
+  const turn = state.turn = (state.turn || 0) + 1;
+  try {
+    await Promise.all([ensure(selected), ensure(earlier)]);
+  } catch (error) {
+    if (turn !== state.turn) return;
+    if (state.last) {
+      document.querySelector("#capture").value = state.last.selected;
+      document.querySelector("#earlier").value = state.last.earlier;
+      render();
+      text(finding, "That reading could not be verified. Showing the previous selection.");
+      return;
+    }
+    throw error;
+  }
+  if (turn !== state.turn) return;
+  state.last = {selected, earlier};
   render();
 }
 
@@ -353,7 +376,13 @@ async function init() {
     option.value = label;
     names.append(option);
   }
-  const entries = index.captures || [];
+  const entries = (index.captures || []).filter(row => row.buses > 0);
+  const skipped = (index.positionGaps?.length || 0) + (index.captures || []).length - entries.length;
+  const note = document.querySelector("#gaps");
+  if (skipped && note) {
+    note.hidden = false;
+    text(note, `${skipped} saved ${skipped === 1 ? "reading had" : "readings had"} no usable positions. We left them out of comparisons because we can’t tell how many buses were running.`);
+  }
   if (!entries.length) {
     text(finding, "No capture has been saved yet. Run the fleet refresh to collect one.");
     return;

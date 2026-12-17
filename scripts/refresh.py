@@ -144,7 +144,9 @@ def assemble(parsed, captured):
             continue
         alerts.append({"routes": list(alert.get("routes") or []), "header": header[:280], "effect": alert.get("effect") or "unknown"})
 
-    if vehicles and not any(item.get("routeId") for item in vehicles) and not summary:
+    if not vehicles:
+        raise ValueError(f"No usable vehicle positions ({dropped} rejected). Keep the previous capture.")
+    if not any(item.get("routeId") for item in vehicles):
         raise ValueError("Decoded positions but no route ids; the feed shape was not recognised")
 
     stamp = datetime.fromtimestamp(int(feed_ts), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if feed_ts else None
@@ -164,6 +166,8 @@ def assemble(parsed, captured):
 
 
 def publish(root, capture, retain):
+    if not capture.get("vehicles"):
+        raise ValueError("No usable vehicle positions. Keep the previous capture.")
     data = root / "web" / "data"
     folder = data / "captures"
     folder.mkdir(parents=True, exist_ok=True)
@@ -174,7 +178,13 @@ def publish(root, capture, retain):
     else:
         entries = []
     entries = [entry for entry in entries if entry.get("kind") != "sample"]
-    entries = [entry for entry in entries if entry.get("id") != capture["id"]]
+    last = next((row for row in entries if row.get("buses")), None)
+    if last:
+        if capture["captured"] <= last["captured"]:
+            raise ValueError("Capture time did not advance")
+        prior, incoming = last.get("feedTimestamp"), capture.get("feedTimestamp")
+        if prior and (not incoming or incoming <= prior):
+            raise ValueError("Position feed time missing, repeated or older. Keep the previous capture.")
     entries.append(_entry(capture))
     entries.sort(key=lambda entry: entry.get("captured") or "", reverse=True)
     removed = entries[retain:]
@@ -233,7 +243,7 @@ def main():
             updates = parse_feed(fetch(config["realtime"]["trips"], key))
             notices = parse_feed(fetch(config["realtime"]["alerts"], key))
             parsed = {
-                "timestamp": positions.get("timestamp") or updates.get("timestamp"),
+                "timestamp": positions.get("timestamp"),
                 "vehicles": positions["vehicles"],
                 "trips": updates["trips"],
                 "alerts": notices["alerts"],

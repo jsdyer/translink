@@ -311,6 +311,9 @@ function counts(capture, labelFor) {
 
 export function compareCaptures(newer, older, labelFor) {
   if (!newer || !older) return { changes: [], note: "Only one capture is saved, so there is no earlier fleet to compare.", exclusive: [] };
+  if (!newer.vehicles?.length || !older.vehicles?.length) {
+    return {changes: [], note: "No vehicle positions were available for one of these times.", exclusive: []};
+  }
   const left = counts(newer, labelFor);
   const right = counts(older, labelFor);
   const full = newer.coverage === "full" && older.coverage === "full";
@@ -327,7 +330,7 @@ export function compareCaptures(newer, older, labelFor) {
   const note = exclusive.length
     ? `Left out of the difference because the captures do not cover the same routes: ${exclusive.join(", ")}. A route missing from one of them is not counted as zero.`
     : full
-      ? "Both captures are full fleet readings, so a route that disappeared is counted as zero."
+      ? "Counts show reported positions. Zero means no positions for that route in the reading. Buses may still have been running."
       : "These captures cover the same routes.";
   return { changes, note, exclusive };
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a browser tool using Python's standard library; no network required."""
 from html import escape
+from refresh import _entry, _status
 import json
 from pathlib import Path
 import re
@@ -40,6 +41,36 @@ def metadata(root=ROOT):
     return tool
 
 
+def verify_captures(folder):
+    """Derive the public selection and status from verified, nonempty reports."""
+    path = folder / "index.json"
+    index = json.loads(path.read_text(encoding="utf-8"))
+    valid, gaps, seen = [], [], set()
+    latest = None
+    for item in index["captures"]:
+        key = item["id"]
+        if (not re.fullmatch(r"[A-Za-z0-9_-]+", key) or key in seen or
+                item["file"] != f"captures/{key}.json"):
+            raise ValueError("Repeated or invalid capture key")
+        seen.add(key)
+        report = json.loads((folder / item["file"]).read_text(encoding="utf-8"))
+        if not isinstance(report.get("vehicles"), list) or item != _entry(report):
+            raise ValueError("Saved capture does not match index")
+        if not report["vehicles"]:
+            gaps.append(item["captured"])
+            continue
+        if valid and item["captured"] >= valid[-1]["captured"]:
+            raise ValueError("Saved captures out of order")
+        valid.append(item)
+        if latest is None:
+            latest = _status(item, report)
+    if not valid:
+        raise ValueError("No usable vehicle positions")
+    index.update(captures=valid, positionGaps=gaps)
+    path.write_text(json.dumps(index, separators=(",", ":")) + "\n", encoding="utf-8")
+    (folder / "status.json").write_text(json.dumps(latest, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
 def build(root=ROOT):
     tool = metadata(root)
     output = root / "dist"
@@ -51,6 +82,7 @@ def build(root=ROOT):
     with tempfile.TemporaryDirectory(prefix="coolcode-tool-") as temporary:
         stage = Path(temporary) / "site"
         shutil.copytree(web, stage)
+        verify_captures(stage / "data")
         index = stage / "index.html"
         page = index.read_text(encoding="utf-8")
         for token, key in {"TITLE": "title", "DESCRIPTION": "description", "TOOL_ID": "id", "SOURCE_URL": "source"}.items():
