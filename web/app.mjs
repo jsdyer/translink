@@ -1,4 +1,4 @@
-import { boundsFor, compareCaptures, formatDelay, formatMetres, formatPacific, inspectRoute, sortLabels } from "./model.mjs";
+import { timetableURL, boundsFor, compareCaptures, formatDelay, formatMetres, formatPacific, inspectRoute, sortLabels } from "./model.mjs";
 
 const finding = document.querySelector("#finding");
 const state = { captures: new Map(), frame: "route", query: "99" };
@@ -53,6 +53,7 @@ function renderChips(labels) {
     button.addEventListener("click", () => {
       state.query = label;
       document.querySelector("#route").value = label;
+      history.replaceState(null, "", "#" + encodeURIComponent(label));
       render();
     });
     box.append(button);
@@ -279,6 +280,9 @@ function renderCompare(capture, earlier) {
 
 function render() {
   const capture = state.captures.get(document.querySelector("#capture").value);
+  const timetable = document.querySelector("#timetable");
+  timetable.hidden = true;
+  timetable.removeAttribute("href");
   if (!capture) {
     text(finding, "No capture has been saved yet.");
     return;
@@ -295,6 +299,12 @@ function render() {
     query: state.query,
     limits: state.config,
   });
+  const receipt = timetableURL(result.route);
+  if (receipt) {
+    timetable.href = receipt;
+    timetable.textContent = "Route " + result.route.label + " timetable and history in Transit Receipt →";
+    timetable.hidden = false;
+  }
   text(finding, result.sentence);
   text(document.querySelector("#stat-buses"), result.vehicles ? String(result.vehicles.length) : "—");
   text(document.querySelector("#stat-gap"), result.closest ? formatMetres(result.closest.metres) : "—");
@@ -322,6 +332,7 @@ async function ensure(id) {
 async function show() {
   const selected = document.querySelector("#capture").value;
   const earlier = document.querySelector("#earlier").value;
+  document.querySelector("#timetable").hidden = true;
   await ensure(selected);
   await ensure(earlier);
   render();

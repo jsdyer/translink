@@ -4,6 +4,7 @@
 
 <!-- coolcode:guide -->
 Pick a capture, then a route. The closest pair is measured along the saved line when this network file has one, and as the crow flies when it does not. A route missing from a partial capture is not counted as zero.
+Choose R1 and open its timetable in Transit Receipt. The link carries the matched public bus number. Transit Receipt opens its own timetable and historical results, independent of the Fleet Sheet capture.
 <!-- /coolcode:guide -->
 
 ## Reading a capture

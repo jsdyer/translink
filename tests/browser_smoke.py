@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 import shutil
 import tempfile
 import threading
@@ -24,7 +25,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch()
+                browser = playwright.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
                 page = browser.new_page(viewport={"width": 1280, "height": 1000})
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -33,10 +34,15 @@ def main():
                 page.wait_for_function("document.querySelector('#finding').textContent !== 'Loading saved captures.'")
                 page.locator("#route").fill("99")
                 page.wait_for_function("document.querySelector('#finding').textContent.includes('99')")
+                assert page.get_attribute("#timetable","href") == "https://coolcode.ca/transitreceipt/?agency=translink&line=99#bus-guide"
+                page.locator("#route").fill("SeaBus")
+                assert not page.is_visible("#timetable")
                 page.locator("#route").fill("410")
+                assert "line=410#" in page.get_attribute("#timetable","href")
                 page.wait_for_function("document.querySelector('#finding').textContent.includes('410')")
                 page.locator("#route").fill('<img src=x onerror="alert(1)">')
                 page.wait_for_function("document.querySelector('#finding').textContent.includes('No saved route')")
+                assert not page.is_visible("#timetable")
                 assert page.locator("img").count() == 0
                 # textContent escapes the typed markup. A real tag would still contain <img here.
                 assert "<img" not in page.locator("#finding").inner_html()

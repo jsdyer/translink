@@ -331,3 +331,11 @@ export function compareCaptures(newer, older, labelFor) {
       : "These captures cover the same routes.";
   return { changes, note, exclusive };
 }
+
+// Send only the matched bus number. GTFS route IDs, vehicle IDs and typed
+// input are not timetable route labels.
+export function timetableURL(route) {
+  if (String(route?.type) !== "3" || !/^[A-Z0-9]+$/.test(route.label)) return null;
+  const query = new URLSearchParams({agency:"translink", line:route.label});
+  return "https://coolcode.ca/transitreceipt/?" + query + "#bus-guide";
+}

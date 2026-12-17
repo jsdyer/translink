@@ -122,3 +122,11 @@ test('sorts route labels with numbers before names', () => {
 test('rejects a capture that is not an object of vehicles', () => {
   assert.throws(() => inspectRoute({ capture: null, routes, query: '99', limits }), TypeError);
 });
+
+test("the timetable receives the matched bus label only", async () => {
+  const { timetableURL } = await import("../web/model.mjs");
+  assert.equal(timetableURL({type:"3",label:"R1",id:"1234"}),"https://coolcode.ca/transitreceipt/?agency=translink&line=R1#bus-guide");
+  for (const route of [null, {type:4,label:"SeaBus"}, {type:3,label:"99&stop=1234"}]) {
+    assert.equal(timetableURL(route), null);
+  }
+});
