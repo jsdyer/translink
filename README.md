@@ -17,6 +17,8 @@ The sheet reads one saved capture at a time. A full capture is every vehicle tha
 
 [GTFS-Realtime v3](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-realtime) for positions, trip updates and alerts. [GTFS static](https://gtfs-static.translink.ca/gtfs/google_transit.zip) for route names and lines. Streets are [OpenFreeMap](https://openfreemap.org/) Positron, from OpenStreetMap, drawn with MapLibre GL 5.15.0 in `web/vendor/` (BSD-3-Clause). The RTTI API was retired on 3 December 2024 and is not called.
 
+The network status lists the schedule dates and their source. When TransLink combines consecutive schedules and omits `feed_info.txt`, Fleet Sheet uses the date ranges in `signup_periods.txt` only if `calendar.txt` confirms every period. The feed version stays blank in that case. These dates describe scheduled service. The fleet capture time comes from the realtime feed.
+
 Each fleet refresh makes three realtime requests. An hourly schedule stays well under the 1,000 requests per day on a TransLink developer key. The static zip does not use the key. The key is read from `TRANSLINK_API_KEY` and is not written into the page, the captures, or the log.
 
 Route and arrival data used in this product or service is provided by permission of TransLink. TransLink assumes no responsibility for the accuracy or currency of the Data used in this product or service.

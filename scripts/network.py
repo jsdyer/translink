@@ -4,6 +4,7 @@ No API key is used. The watchlist chooses which lines are saved. It does not
 decide which routes a visitor can ask about.
 """
 import csv
+from datetime import date, timedelta
 from io import TextIOWrapper
 import json
 from pathlib import Path
@@ -138,22 +139,51 @@ def build_network(archive, watchlist, shape_points):
         shapes = route.setdefault("shapes", {})
         shapes[str(direction)] = simplify(line, shape_points)
 
-    feed = next(_rows(archive, "feed_info.txt"))
+    feed = feed_metadata(archive)
     routes.sort(key=lambda route: (0, int(route["label"])) if route["label"].isdigit() else (1, route["label"].casefold()))
     return {
         "retrieved": None,
         "source": STATIC,
-        "feedStart": _day(feed["feed_start_date"]),
-        "feedEnd": _day(feed["feed_end_date"]),
-        "feedVersion": feed["feed_version"],
+        **feed,
         "routes": routes,
         "missingWatch": missing,
         "lines": sum(1 for route in routes if route.get("shapes")),
     }
 
 
-def _day(value):
-    return f"{value[0:4]}-{value[4:6]}-{value[6:8]}"
+def _span(start, end):
+    if any(not value or len(value) != 8 or not value.isdigit() for value in (start, end)):
+        raise ValueError("Missing or invalid GTFS date")
+    first, last = date.fromisoformat(start), date.fromisoformat(end)
+    if first > last:
+        raise ValueError("Reversed GTFS date range")
+    return first, last
+
+
+def feed_metadata(archive):
+    """TransLink can combine consecutive signups in one unversioned ZIP."""
+    if "feed_info.txt" in archive.namelist():
+        feed, = _rows(archive, "feed_info.txt")
+        first, last = _span(feed["feed_start_date"], feed["feed_end_date"])
+        version = feed.get("feed_version") or None
+        source = "feed_info.txt"
+    else:
+        # Both files must describe the same complete sequence of periods.
+        # A signup number identifies one period, never the feed version.
+        periods = sorted(_span(row["from_date"], row["to_date"])
+                         for row in _rows(archive, "signup_periods.txt"))
+        calendar = {_span(row["start_date"], row["end_date"])
+                    for row in _rows(archive, "calendar.txt")}
+        if not periods or set(periods) != calendar or any(
+            left[1] + timedelta(days=1) != right[0]
+            for left, right in zip(periods, periods[1:])
+        ):
+            raise ValueError("GTFS service calendar and signup periods disagree")
+        first, last = periods[0][0], periods[-1][1]
+        version = None
+        source = "signup_periods.txt + calendar.txt"
+    return {"feedStart": first.isoformat(), "feedEnd": last.isoformat(),
+            "feedVersion": version, "feedDateSource": source}
 
 
 def load_config(root=ROOT):

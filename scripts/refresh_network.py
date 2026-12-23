@@ -28,6 +28,7 @@ def main():
             "feedStart": network["feedStart"],
             "feedEnd": network["feedEnd"],
             "feedVersion": network["feedVersion"],
+            "feedDateSource": network["feedDateSource"],
             "routes": len(network["routes"]),
             "lines": network["lines"],
         },
